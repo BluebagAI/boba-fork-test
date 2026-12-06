@@ -40,8 +40,6 @@ jobs:
       JACKSON_WEBHOOK_SECRET: your-webhook-secret
       JACKSON_API_KEY: secret
       DEBUG: pw:webserver
-      CURRENTS_PROJECT_ID: ${{ secrets.CURRENTS_PROJECT_ID }}
-      CURRENTS_RECORD_KEY: ${{ secrets.CURRENTS_RECORD_KEY }}
 
     services:
       postgres:

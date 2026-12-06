@@ -1,5 +1,4 @@
 import { PlaywrightTestConfig, devices } from '@playwright/test';
-import { currentsReporter } from '@currents/playwright';
 
 const config: PlaywrightTestConfig = {
   workers: 1,
@@ -26,7 +25,7 @@ const config: PlaywrightTestConfig = {
       dependencies: ['setup'],
     },
   ],
-  reporter: [['html'], currentsReporter()],
+  reporter: 'html',
   webServer: {
     command: 'npm run start',
     url: 'http://localhost:4002',
@@ -37,7 +36,7 @@ const config: PlaywrightTestConfig = {
     headless: true,
     ignoreHTTPSErrors: true,
     baseURL: 'http://localhost:4002',
-    trace: 'on',
+    trace: 'retain-on-first-failure',
   },
   testDir: './tests/e2e',
 };
