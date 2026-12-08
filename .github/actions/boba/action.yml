@@ -1,55 +1,80 @@
 name: Boba
-description: Run a Playwright suite on Coldtea Boba and post one check with line annotations.
+description: Run your Playwright suite on Coldtea Boba and get one check on your commit or pull request, with each failure annotated on the line that failed.
 author: Coldtea
 branding:
   icon: check-circle
   color: gray-dark
 inputs:
   api-url:
-    description: Boba's address. Not needed on runs-on coldtea-boba, where the runner knows it.
+    description: Boba's address. You don't need it on runs-on coldtea-boba, where the runner knows it.
     default: ""
   api-token:
-    description: Not needed on runs-on coldtea-boba, where Boba gives each job its own token. Kept for workflows that still pass one.
+    description: You don't need it on runs-on coldtea-boba, where Boba gives each job its own token. Boba keeps it for workflows written before Boba had its own runners.
     default: ""
   secrets:
-    description: Not needed on runs-on coldtea-boba, whose runner lists the job's secrets for the check that runs before its machine is saved. Older runner images need toJSON(secrets) here.
+    description: You don't need it on runs-on coldtea-boba, where the runner already lists the job's secrets. On an older runner image, pass toJSON(secrets) here so Boba can keep your secrets out of everything it stores and publishes.
     default: ""
   github-token:
-    description: Only used with api-token, to post the check run and the PR comment. On runs-on coldtea-boba, Boba posts them with its GitHub App.
+    description: Boba uses it only with api-token, to post the check run and the pull request comment. On runs-on coldtea-boba, Boba posts both with its GitHub App.
     default: ${{ github.token }}
+  framework:
+    description: "The test framework: auto, playwright, vitest or pytest. auto runs Playwright when the repository has a playwright.config, and otherwise looks for a Vitest config, then a pytest one. Set it when the repository has a Playwright config but this step runs Vitest or pytest."
+    default: "auto"
+  command:
+    description: "Optional. Leave it out unless your test step runs the tests through a wrapper (env -u, xvfb-run, nix develop -c, pnpm exec, a just or make recipe). The test command to run through Bash for Playwright or pytest (for example, env -u LD_LIBRARY_PATH bunx playwright test or uv run pytest). Boba appends its own flags, so wrappers must pass extra arguments through. Set config and args separately. Each suite uses the step's command unless it sets its own."
+    default: ""
+  args:
+    description: Extra arguments for the framework, separated by spaces, as you pass them to vitest run or pytest. Quote an argument that holds spaces, as in a shell (-m "not performance"); nothing is expanded. For Playwright they come after playwright-args. Leave out the flags Boba sets itself (a shard, a reporter).
+    default: ""
+  outputs:
+    description: "Paths in the checkout, one per line, whose files Boba puts back into the checkout after the suite, as a plain run leaves them, so later upload steps find them. Boba already brings back Playwright's test-results folder and pytest's --output folder and --junitxml file."
+    default: ""
   project:
-    description: Playwright project to run. Empty runs every project.
+    description: The Playwright project to run. Leave it empty and Boba runs every project.
     default: ""
   config:
-    description: The Playwright config file, relative to the checkout, when it isn't named playwright.config (what your workflow passes to playwright test -c).
+    description: The Playwright config file, relative to the checkout, when you named it something other than playwright.config. You pass the same file to playwright test -c.
     default: ""
   working-directory:
-    description: The directory holding the suite's playwright.config, relative to the checkout. Only needed when the repository has several configs.
+    description: The folder that holds the suite's playwright.config, relative to the checkout. Set it only when your repository has several configs.
+    default: ""
+  timing-suite-id:
+    description: Optional. A stable name for this suite (including the matrix variant if applicable) when a build puts its tests in a randomly named folder. Use with timing-generated-root. Separate suites must use different names.
+    default: ""
+  timing-generated-root:
+    description: Optional. The generated folder for this run, relative to the checkout. Use with timing-suite-id. Only timing history uses this; keep your actual config and working-directory inputs.
     default: ""
   turbo:
-    description: true spreads the suite across several machines; false runs it on one.
+    description: "true runs the suite on Turbo, the fastest tier. false runs it on Standard, the lowest price per run."
     default: "false"
   playwright-args:
-    description: Extra arguments for playwright test, separated by spaces.
+    description: Extra arguments Boba passes to playwright test. Separate them with spaces.
     default: ""
   suites:
     description: |
-      Only for a job with more than one Playwright test step: those steps' runs, as a YAML list, so one Boba step runs them all at once and posts one check with a section each. Each item takes config, args and env (added to the step's environment), and an optional name. The step's own config and playwright-args run as one more suite. Leave it out for a job with one Playwright step.
+      Use this YAML list to run additional Playwright suites in the same Boba step. There is no suite-count limit. Each item takes config, command, args, env (added to the step's environment), and an optional name. Boba also runs the step's own config and playwright-args. One check reports failures first, lists passing suites on one line each, and links to the run for anything that doesn't fit. Leave this out for a job with one Playwright suite.
+      Each suite uses the step's command unless it sets its own.
     default: ""
   fail-fast:
-    description: On a pull request, true stops the run at its first test that fails after its retries, and the check says how many tests did not run; false runs the whole suite. Pushes and merge queues always run the whole suite.
+    description: On a pull request, true stops at the first test that still fails after its retries, and the check says how many tests didn't run. false runs the whole suite. On pushes and merge queues Boba always runs the whole suite.
     default: "true"
+  config-reporters:
+    description: true runs the reporters your Playwright config lists, such as Currents, beside Boba's own. Playwright's built-in reporters are left out, since Boba's report stands in for them. false runs Boba's reporters alone.
+    default: "true"
+  reporter-oidc:
+    description: true passes GitHub's OIDC token request to the reporters your config lists, for a reporter that fetches its key with OIDC. The workflow must grant id-token write. The token is the job's own access token, valid only while the job runs.
+    default: "false"
   timeout-minutes:
-    description: How long the step waits for results.
+    description: How many minutes the step waits for results. Boba jobs run for at most 60 minutes; a higher value does not raise Boba's limit.
     default: "60"
   check-name:
-    description: Name of the check run.
+    description: The name Boba gives the check run.
     default: Boba
   post:
-    description: Set to false to print the check run instead of posting it.
+    description: Set it to false and Boba prints the check instead of posting it.
     default: "true"
   job-id:
-    description: Attach to a Boba job that already exists instead of starting one.
+    description: Attaches the step to a Boba job that already exists, so Boba doesn't start a new one.
     default: ""
 runs:
   using: node20
